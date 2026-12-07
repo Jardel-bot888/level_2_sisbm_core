@@ -7,6 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { useOptionalAccess } from "@/components/providers/access-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -100,11 +101,21 @@ export function DriverFormDialog({
   defaultOrganizationId?: string | null;
   onCreated?: (driver: Driver) => void;
 }) {
+  const access = useOptionalAccess();
+  const isPlatform = access?.isPlatform ?? false;
   const create = useCreateDriver();
   const update = useUpdateDriver();
   const pending = create.isPending || update.isPending;
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toDefaults(driver) });
   const organizationId = form.watch("organizationId");
+  let organizationFieldDescription = "Le conducteur reste rattaché à votre organisation.";
+
+  if (isPlatform && driver) {
+    organizationFieldDescription =
+      "Pour changer d'organisation, utilisez la carte « Organisation » de la fiche : ses effets y sont annoncés.";
+  } else if (isPlatform) {
+    organizationFieldDescription = "Facultative. Vous pourrez rattacher ou déplacer le conducteur plus tard.";
+  }
 
   useEffect(() => {
     if (open) form.reset(toDefaults(driver, defaultOrganizationId));
@@ -141,7 +152,7 @@ export function DriverFormDialog({
 
     const opt = (v: string) => (v === "" ? undefined : v);
     const payload: CreateDriverPayload = {
-      organizationId: values.organizationId,
+      organizationId: isPlatform ? values.organizationId : (access?.organizationId ?? values.organizationId),
       firstName: values.firstName,
       lastName: values.lastName,
       phone: opt(values.phone),
@@ -190,8 +201,9 @@ export function DriverFormDialog({
         <DialogHeader>
           <DialogTitle>{driver ? `Modifier ${driver.fullName}` : "Nouveau conducteur"}</DialogTitle>
           <DialogDescription>
-            Un conducteur rattaché à une organisation ne conduit que ses véhicules. Sans organisation, il rejoint le
-            vivier de l'exploitant.
+            {isPlatform
+              ? "Un conducteur rattaché à une organisation ne conduit que ses véhicules. Sans organisation, il rejoint le vivier de l'exploitant."
+              : "Le conducteur sera rattaché à votre organisation et pourra être associé à l'un de vos véhicules."}
           </DialogDescription>
         </DialogHeader>
 
@@ -213,11 +225,7 @@ export function DriverFormDialog({
                       form.setValue("vehicleId", null);
                     }}
                   />
-                  <FieldDescription>
-                    {driver
-                      ? "Pour changer d'organisation, utilisez la carte « Organisation » de la fiche : ses effets y sont annoncés."
-                      : "Facultative. Vous pourrez rattacher ou déplacer le conducteur plus tard."}
-                  </FieldDescription>
+                  <FieldDescription>{organizationFieldDescription}</FieldDescription>
                 </Field>
               )}
             />

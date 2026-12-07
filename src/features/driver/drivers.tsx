@@ -31,11 +31,13 @@ import { DRIVER_STATUSES, type DriverStatus, driverStatusMeta } from "@/types/dr
 const ALL = "all";
 
 /**
- * Conducteurs de toutes les organisations, et vivier de l'exploitant
- * (conducteurs sans organisation).
+ * Conducteurs de l'organisation connectée ou, au niveau plateforme, de toutes
+ * les organisations et du vivier de l'exploitant.
  */
 export function Drivers() {
   const router = useRouter();
+  const access = useOptionalAccess();
+  const isPlatform = access?.isPlatform ?? false;
   const [search, setSearch] = useState("");
   const [organization, setOrganization] = useState(ALL_ORGANIZATIONS);
   const [status, setStatus] = useState<DriverStatus | typeof ALL>(ALL);
@@ -45,17 +47,16 @@ export function Drivers() {
   const debouncedSearch = useDebouncedValue(search.trim());
 
   const organizationId =
-    organization === ALL_ORGANIZATIONS || organization === NO_ORGANIZATION ? undefined : organization;
+    isPlatform && organization !== ALL_ORGANIZATIONS && organization !== NO_ORGANIZATION ? organization : undefined;
   const drivers = useDrivers({
     page,
     perPage,
     search: debouncedSearch || undefined,
     status: status === ALL ? undefined : status,
     organizationId,
-    withoutOrganization: organization === NO_ORGANIZATION ? true : undefined,
+    withoutOrganization: isPlatform && organization === NO_ORGANIZATION ? true : undefined,
   });
   // Le vivier (conducteurs sans organisation) n'existe qu'au niveau plateforme.
-  const isPlatform = useOptionalAccess()?.isPlatform ?? false;
   const vivier = useDrivers({ page: 1, perPage: 1, withoutOrganization: true }, { enabled: isPlatform });
 
   const rows = drivers.data?.data ?? [];
@@ -66,7 +67,8 @@ export function Drivers() {
       `conducteurs-${new Date().toISOString().slice(0, 10)}.csv`,
       rows.map((d) => ({
         nom: d.fullName,
-        organisation: d.organization?.name ?? "vivier",
+        organisation:
+          d.organization?.name ?? (d.organizationId ? (access?.organizationName ?? "Organisation") : "vivier"),
         matricule: d.employeeCode ?? "",
         telephone: d.phone ?? "",
         email: d.email ?? "",
@@ -83,7 +85,11 @@ export function Drivers() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Conducteurs"
-        description="Conducteurs des organisations clientes et vivier de l'exploitant. Rattachez-les à une organisation, à un véhicule et à des équipes."
+        description={
+          isPlatform
+            ? "Conducteurs des organisations clientes et vivier de l'exploitant. Rattachez-les à une organisation, à un véhicule et à des équipes."
+            : "Conducteurs rattachés à votre organisation. Gérez leurs informations, leurs véhicules et leurs équipes."
+        }
         actions={
           <>
             <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
@@ -209,7 +215,7 @@ export function Drivers() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Conducteur</TableHead>
-                      <TableHead className="hidden md:table-cell">Organisation</TableHead>
+                      {isPlatform ? <TableHead className="hidden md:table-cell">Organisation</TableHead> : null}
                       <TableHead className="hidden sm:table-cell">Véhicule</TableHead>
                       <TableHead className="hidden lg:table-cell">Permis</TableHead>
                       <TableHead className="hidden xl:table-cell">Téléphone</TableHead>
@@ -238,15 +244,17 @@ export function Drivers() {
                               ) : null}
                             </Link>
                           </TableCell>
-                          <TableCell className="hidden max-w-48 md:table-cell">
-                            {d.organizationId ? (
-                              <OrganizationCell organization={d.organization} />
-                            ) : (
-                              <StatusBadge tone="neutral" dot={false}>
-                                Vivier
-                              </StatusBadge>
-                            )}
-                          </TableCell>
+                          {isPlatform ? (
+                            <TableCell className="hidden max-w-48 md:table-cell">
+                              {d.organizationId ? (
+                                <OrganizationCell organization={d.organization} />
+                              ) : (
+                                <StatusBadge tone="neutral" dot={false}>
+                                  Vivier
+                                </StatusBadge>
+                              )}
+                            </TableCell>
+                          ) : null}
                           <TableCell className="hidden sm:table-cell">
                             {d.vehicle ? (
                               <Link
@@ -310,7 +318,7 @@ export function Drivers() {
       <DriverFormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        defaultOrganizationId={organizationId ?? null}
+        defaultOrganizationId={isPlatform ? (organizationId ?? null) : (access?.organizationId ?? null)}
         onCreated={(created) => router.push(`/dashboard/driver/${created.id}`)}
       />
     </div>

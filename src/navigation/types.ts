@@ -39,5 +39,6 @@ export type NavMainItem = NavMainLinkItem | NavMainParentItem;
 export interface NavGroup {
   id: number;
   label?: string;
+  collapsible?: boolean;
   items: NavMainItem[];
 }
