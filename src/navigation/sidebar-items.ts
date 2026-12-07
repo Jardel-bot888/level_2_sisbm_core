@@ -57,6 +57,8 @@ export const sidebarItems: NavGroup[] = [
   },
   {
     id: 4,
+    label: "Parc et conducteurs",
+    collapsible: true,
     items: [
       { id: "vehicles", title: "Gestion des véhicules", url: "/dashboard/vehicles", icon: CarFront },
       { id: "drivers", title: "Gestion des conducteurs", url: "/dashboard/driver", icon: UsersRound },

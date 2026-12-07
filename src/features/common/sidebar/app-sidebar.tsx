@@ -53,7 +53,7 @@ export function AppSidebar({ items, ...props }: React.ComponentProps<typeof Side
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="pb-3">
         <NavMain items={items} />
       </SidebarContent>
       <SidebarFooter>

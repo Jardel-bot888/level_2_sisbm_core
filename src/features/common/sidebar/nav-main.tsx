@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -75,8 +77,26 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
   return Boolean(item.subItems?.length);
 }
 
+function isNavGroupActive(group: NavGroup, path: string) {
+  return group.items.some((item) =>
+    hasSubItems(item)
+      ? item.subItems.some((subItem) => path.startsWith(subItem.url))
+      : path.startsWith(item.url),
+  );
+}
+
 export function NavMain({ items }: NavMainProps) {
   const path = usePathname();
+  const [openGroups, setOpenGroups] = useState<Record<number, boolean>>({});
+
+  useEffect(() => {
+    const activeGroup = items.find((group) => group.collapsible && isNavGroupActive(group, path));
+    if (!activeGroup) return;
+
+    setOpenGroups((current) =>
+      current[activeGroup.id] ? current : { ...current, [activeGroup.id]: true },
+    );
+  }, [items, path]);
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
@@ -96,7 +116,7 @@ export function NavMain({ items }: NavMainProps) {
 
   return (
     <>
-      <SidebarGroup>
+      <SidebarGroup className="py-1">
         <SidebarGroupContent className="flex flex-col gap-2">
           <SidebarMenu>
             <SidebarMenuItem className="flex items-center gap-2">{/* SISBM LOGO */}</SidebarMenuItem>
@@ -105,8 +125,13 @@ export function NavMain({ items }: NavMainProps) {
       </SidebarGroup>
       {items.map((group) => (
         group.collapsible && group.label ? (
-          <Collapsible key={group.id} defaultOpen className="group/nav-group">
-            <SidebarGroup>
+          <Collapsible
+            key={group.id}
+            open={openGroups[group.id] ?? true}
+            onOpenChange={(open) => setOpenGroups((current) => ({ ...current, [group.id]: open }))}
+            className="group/nav-group"
+          >
+            <SidebarGroup className="py-1">
               <SidebarGroupLabel asChild className="group-data-[collapsible=icon]:pointer-events-none">
                 <CollapsibleTrigger
                   className="w-full cursor-pointer justify-between hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -133,7 +158,7 @@ export function NavMain({ items }: NavMainProps) {
             </SidebarGroup>
           </Collapsible>
         ) : (
-          <SidebarGroup key={group.id}>
+          <SidebarGroup key={group.id} className="py-1">
             {group.label && (
               <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
                 {group.label}
